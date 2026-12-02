@@ -14,7 +14,7 @@ let maand = vandaag().slice(0, 7);
 let gekozenDag = '';
 let voorstellen = [];
 let eerderGeladen = false;
-let bezig = false;
+let laadverzoek;
 let laadfout = false;
 
 function maak(tag, tekst, klasse) {
@@ -88,29 +88,52 @@ function toon() {
     : Array.from(perDag).filter(([sleutel]) => sleutel.startsWith(maand)).flatMap(([, inhoud]) => inhoud);
   id('agenda-titel').textContent = gekozenDag ? dagFormaat.format(dag(gekozenDag)) : 'Voorstellen deze maand';
   id('hele-maand').hidden = !gekozenDag;
+  id('agenda-aantal').textContent = items.length ? aantal(items.length) : '';
   const leeg = !eerderGeladen
     ? (laadfout ? 'De voorstellen zijn nu niet beschikbaar.' : 'Kalender laden…')
     : (filter ? 'Geen voorstellen voor dit kanaal.' : 'Geen voorstellen voor deze periode.');
-  id('agenda').replaceChildren(...(items.length ? items.map(kaart) : [maak('p', leeg, 'empty')]));
+  const agenda = id('agenda');
+  const openUitleg = new Set([...agenda.querySelectorAll('details[open]')].map(element => element.dataset.sleutel));
+  agenda.replaceChildren(...(items.length
+    ? items.map(voorstel => kaart(voorstel, openUitleg))
+    : [maak('p', leeg, 'empty')]));
 }
 
-function kaart(voorstel) {
+function kaart(voorstel, openUitleg) {
   const artikel = maak('article', '', 'idea');
   const kop = maak('div', '', 'idea-meta');
   const datum = maak('time', korteDatum.format(dag(voorstel.datum)));
   datum.dateTime = voorstel.datum;
   kop.append(datum);
-  if (voorstel.kanaal) kop.append(maak('span', voorstel.kanaal, 'channel'));
+  if (voorstel.kanaal) {
+    const kanaal = maak('span', voorstel.kanaal, 'channel');
+    kanaal.dataset.kanaal = voorstel.kanaal.toLowerCase();
+    kop.append(kanaal);
+  }
   artikel.append(kop, maak('h3', voorstel.onderwerp));
-  if (voorstel.invalshoek) artikel.append(maak('p', voorstel.invalshoek));
-  const details = maak('dl');
-  for (const [label, veld] of [
-    ['Contentvorm', 'contentvorm'], ['Doel', 'doel'], ['Inspiratie', 'inspiratie'],
-    ['Call-to-action', 'callToAction'], ['Onderbouwing', 'onderbouwing'],
-  ]) {
-    if (voorstel[veld]) details.append(maak('dt', label), maak('dd', voorstel[veld]));
+  if (voorstel.contentvorm) artikel.append(maak('p', voorstel.contentvorm, 'idea-format'));
+  if (voorstel.invalshoek) artikel.append(maak('p', voorstel.invalshoek, 'idea-body'));
+
+  const details = maak('dl', '', 'idea-details');
+  for (const [label, veld] of [['Doel', 'doel'], ['Inspiratie', 'inspiratie']]) {
+    if (!voorstel[veld]) continue;
+    const rij = maak('div');
+    rij.append(maak('dt', label), maak('dd', voorstel[veld]));
+    details.append(rij);
   }
   if (details.children.length) artikel.append(details);
+  if (voorstel.callToAction) {
+    const actie = maak('div', '', 'idea-cta');
+    actie.append(maak('strong', 'Call-to-action'), maak('p', voorstel.callToAction));
+    artikel.append(actie);
+  }
+  if (voorstel.onderbouwing) {
+    const uitleg = maak('details', '', 'idea-rationale');
+    uitleg.dataset.sleutel = JSON.stringify([voorstel.datum, voorstel.kanaal, voorstel.onderwerp]);
+    uitleg.open = openUitleg.has(uitleg.dataset.sleutel);
+    uitleg.append(maak('summary', 'Waarom dit idee?'), maak('p', voorstel.onderbouwing));
+    artikel.append(uitleg);
+  }
   return artikel;
 }
 
@@ -129,9 +152,7 @@ function geldigVoorstel(voorstel) {
     dag(voorstel.datum).toISOString().slice(0, 10) === voorstel.datum;
 }
 
-async function laad() {
-  if (bezig) return;
-  bezig = true;
+async function haalVoorstellen() {
   id('vernieuw').disabled = true;
   try {
     const antwoord = await fetch(feedUrl, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
@@ -155,10 +176,14 @@ async function laad() {
       : 'De kalender kan nu niet worden geladen.';
     id('status').hidden = false;
   } finally {
-    bezig = false;
     id('vernieuw').disabled = false;
     toon();
   }
+}
+
+function laad() {
+  laadverzoek ??= haalVoorstellen().finally(() => { laadverzoek = undefined; });
+  return laadverzoek;
 }
 
 id('vorige').addEventListener('click', () => navigeer(-1));
@@ -182,3 +207,105 @@ laad();
 window.setInterval(() => {
   if (!document.hidden) laad();
 }, 30000);
+
+const studio = id('studio');
+const briefing = id('briefing');
+const briefingstatus = id('briefingstatus');
+let kalendersleutel;
+let aanvraagId;
+
+id('nieuwe-briefing').addEventListener('click', () => {
+  const datum = gekozenDag || vandaag();
+  if (!briefing.elements.startdatum.value && datum.startsWith('2026-')) {
+    briefing.elements.startdatum.value = datum;
+    briefing.elements.einddatum.value = datum;
+  }
+  studio.showModal();
+});
+id('studio-sluiten').addEventListener('click', () => studio.close());
+
+id('kalendersleutel').addEventListener('change', async ({ target }) => {
+  const bestand = target.files[0];
+  if (!bestand) return;
+  kalendersleutel = undefined;
+  try {
+    if (bestand.size > 4096) throw new Error();
+    const inhoud = JSON.parse(await bestand.text());
+    kalendersleutel = await crypto.subtle.importKey('jwk', inhoud.sleutel,
+      { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+    id('sleutelstatus').textContent = 'Sleutel geladen voor dit tabblad.';
+  } catch {
+    id('sleutelstatus').textContent = 'Dit bestand is geen geldige kalendersleutel.';
+  }
+  target.value = '';
+});
+
+briefing.addEventListener('input', () => {
+  aanvraagId = undefined;
+  briefing.elements.einddatum.setCustomValidity('');
+  briefingstatus.textContent = '';
+});
+
+briefing.addEventListener('submit', async gebeurtenis => {
+  gebeurtenis.preventDefault();
+  const gegevens = Object.fromEntries(new FormData(briefing));
+  if (gegevens.einddatum < gegevens.startdatum) {
+    briefing.elements.einddatum.setCustomValidity('Kies een einddatum op of na de startdatum.');
+    briefing.elements.einddatum.reportValidity();
+    return;
+  }
+  if (!kalendersleutel) {
+    briefingstatus.textContent = 'Kies eerst je kalendersleutel.';
+    id('kalendersleutel').focus();
+    return;
+  }
+
+  const velden = [...briefing.elements].filter(veld => !veld.disabled);
+  for (const veld of velden) veld.disabled = true;
+  briefing.setAttribute('aria-busy', 'true');
+  id('studio-sluiten').disabled = true;
+  briefingstatus.textContent = 'Gemini maakt je voorstellen. Dit kan even duren…';
+  try {
+    aanvraagId ??= crypto.randomUUID();
+    const payload = JSON.stringify({ ...gegevens, aantal: Number(gegevens.aantal), aanvraag: aanvraagId, tijd: Date.now() });
+    const signatuur = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, kalendersleutel, new TextEncoder().encode(payload));
+    const handtekening = btoa(String.fromCharCode(...new Uint8Array(signatuur)))
+      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const antwoord = await fetch('https://ailab.avans.nl:5679/webhook/freekvrijn-hema-briefing', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify({ payload, handtekening }),
+      signal: AbortSignal.timeout(85000),
+    });
+    const resultaat = await antwoord.json().catch(() => ({}));
+    if (!antwoord.ok || !Array.isArray(resultaat.voorstellen) || !resultaat.voorstellen.length) {
+      briefingstatus.textContent = resultaat.melding ?? 'De aanvraag kon niet worden verwerkt. Probeer het opnieuw.';
+      return;
+    }
+    const nieuw = resultaat.voorstellen.filter(geldigVoorstel).sort((a, b) => a.datum.localeCompare(b.datum));
+    if (!nieuw.length) {
+      briefingstatus.textContent = 'Er kwamen geen geldige voorstellen terug. Probeer het opnieuw.';
+      return;
+    }
+    aanvraagId = undefined;
+    gekozenDag = nieuw[0].datum;
+    maand = gekozenDag.slice(0, 7);
+    id('kanaal').value = '';
+    if (laadverzoek) await laadverzoek;
+    await laad();
+    studio.close();
+    id('status').hidden = false;
+    id('status').textContent = laadfout
+      ? 'De voorstellen zijn opgeslagen. Vernieuw de kalender om ze te zien.'
+      : (nieuw.length === 1 ? 'Je voorstel staat op de kalender.' : 'Je voorstellen staan op de kalender.');
+  } catch {
+    briefingstatus.textContent = 'De verbinding duurde te lang of viel weg. Je kunt dezelfde aanvraag opnieuw versturen.';
+  } finally {
+    for (const veld of velden) veld.disabled = false;
+    id('studio-sluiten').disabled = false;
+    briefing.removeAttribute('aria-busy');
+  }
+});
+studio.addEventListener('cancel', gebeurtenis => {
+  if (id('genereer').disabled) gebeurtenis.preventDefault();
+});
