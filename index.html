@@ -3,12 +3,58 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>HEMA-contentkalender</title>
+    <meta name="description" content="De contentvoorstellen voor de HEMA-oefencase, op publicatiedatum.">
+    <meta name="theme-color" content="#f5f4f2">
+    <title>HEMA Contentkalender · Freek van Rijn</title>
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="kalender.js"></script>
   </head>
   <body>
-    <main>
-      <h1>HEMA-contentkalender</h1>
-      <p>Op deze pagina komt de contentkalender voor de HEMA-oefencase.</p>
+    <header class="masthead">
+      <div class="shell masthead-inner">
+        <a class="brand" href="./" aria-label="HEMA Contentkalender startpagina">HEMA <span>Oefencase</span></a>
+        <a class="portfolio" href="/">Freek van Rijn</a>
+      </div>
+    </header>
+
+    <main class="shell">
+      <div class="intro">
+        <h1>Contentkalender<span aria-hidden="true">.</span></h1>
+        <p>Bekijk de contentvoorstellen op hun geplande publicatiedatum.</p>
+      </div>
+
+      <div class="tools">
+        <div class="month-nav" aria-label="Maand kiezen">
+          <button type="button" class="icon" id="vorige" aria-label="Vorige maand">‹</button>
+          <h2 id="maand"></h2>
+          <button type="button" class="icon" id="volgende" aria-label="Volgende maand">›</button>
+          <button type="button" class="today" id="vandaag">Vandaag</button>
+        </div>
+        <div class="filters">
+          <label for="kanaal">Kanaal</label>
+          <select id="kanaal"><option value="">Alle kanalen</option></select>
+          <button type="button" class="refresh" id="vernieuw" aria-label="Kalender vernieuwen" title="Kalender vernieuwen">↻</button>
+        </div>
+      </div>
+
+      <p class="status" id="status" role="status">Kalender laden…</p>
+      <div class="layout">
+        <section class="calendar" aria-labelledby="maand">
+          <div class="weekdays" aria-hidden="true">
+            <span>Ma</span><span>Di</span><span>Wo</span><span>Do</span><span>Vr</span><span>Za</span><span>Zo</span>
+          </div>
+          <div class="days" id="dagen"></div>
+        </section>
+
+        <section class="agenda" aria-labelledby="agenda-titel">
+          <div class="agenda-header">
+            <h2 id="agenda-titel">Voorstellen</h2>
+            <button type="button" id="hele-maand" hidden>Hele maand</button>
+          </div>
+          <div id="agenda"></div>
+        </section>
+      </div>
+      <noscript><p>Schakel JavaScript in om de kalender te gebruiken.</p></noscript>
     </main>
   </body>
 </html>
