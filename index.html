@@ -6,8 +6,8 @@
     <meta name="description" content="De contentvoorstellen voor de HEMA-oefencase, op publicatiedatum.">
     <meta name="theme-color" content="#f7f5f4">
     <title>HEMA Contentkalender · Freek van Rijn</title>
-    <link rel="stylesheet" href="style.css?v=feedback1">
-    <script type="module" src="kalender.js?v=feedback1"></script>
+    <link rel="stylesheet" href="style.css?v=instagram1">
+    <script type="module" src="kalender.js?v=instagram1"></script>
   </head>
   <body>
     <header class="masthead">
@@ -113,6 +113,31 @@
           <button type="button" class="primary" id="naar-kalender">Naar de kalender</button>
         </div>
       </section>
+    </dialog>
+
+    <dialog id="instagram" aria-labelledby="instagram-titel">
+      <div class="studio-kop">
+        <div>
+          <h2 id="instagram-titel">Publiceer op Instagram</h2>
+          <p>Gemini maakt een caption en beeld bij dit voorstel. n8n plaatst de post op @freekscontentkalender.</p>
+        </div>
+        <button type="button" class="sluit" id="instagram-sluiten" aria-label="Venster sluiten">×</button>
+      </div>
+      <form id="instagram-formulier">
+        <p id="instagram-onderwerp" class="instagram-onderwerp"></p>
+        <div class="sleutelveld" id="instagram-sleutelveld">
+          <div>
+            <label for="instagram-sleutel">Kalendersleutel</label>
+            <p id="instagram-sleutelstatus">Kies je sleutelbestand om te publiceren.</p>
+          </div>
+          <input id="instagram-sleutel" type="file" accept=".json,application/json" aria-describedby="instagram-sleutelstatus">
+        </div>
+        <div class="studio-actie">
+          <button type="submit" class="primary" id="instagram-publiceren">Maak en publiceer post</button>
+          <a id="instagram-link" class="today" target="_blank" rel="noopener noreferrer" hidden>Bekijk op Instagram</a>
+          <p class="studio-status" id="instagram-status" role="status"></p>
+        </div>
+      </form>
     </dialog>
   </body>
 </html>

@@ -132,7 +132,7 @@ h1 span { color: var(--red); }
 .idea-rationale summary { cursor: pointer; color: var(--ink); font-weight: 650; }
 #status:not([hidden]) { color: #63404a; }
 
-#studio {
+#studio, #instagram {
   max-width: min(calc(100vw - 1.5rem), 48rem);
   width: 100%;
   max-height: calc(100dvh - 2rem);
@@ -143,7 +143,8 @@ h1 span { color: var(--red); }
   background: var(--white);
   box-shadow: 0 1.4rem 5rem #20101948;
 }
-#studio::backdrop { background: #241a20a1; }
+#instagram { max-width: min(calc(100vw - 1.5rem), 35rem); }
+#studio::backdrop, #instagram::backdrop { background: #241a20a1; }
 .studio-kop {
   position: sticky;
   top: 0;
@@ -201,6 +202,22 @@ h1 span { color: var(--red); }
 .studio-voorstellen { display: grid; gap: .75rem; padding: 1rem 1.5rem 0; }
 .studio-voorstellen .idea { margin: 0; }
 #studio-afronden[hidden] { display: none; }
+.instagram-actie { margin-top: .9rem; }
+.instagram-actie, #instagram-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+  background: var(--white);
+  color: var(--ink);
+  font-weight: 650;
+  text-decoration: none;
+}
+.instagram-actie:hover, #instagram-link:hover { border-color: #9b9693; }
+.instagram-onderwerp { padding: .95rem 1.5rem; font-weight: 650; }
+#instagram-sleutelveld { margin: 0 1.5rem 1rem; }
+#instagram-sleutelveld[hidden], #instagram-link[hidden], #instagram-publiceren[hidden] { display: none; }
 @media (max-width: 37rem) {
   .intro { flex-direction: column; align-items: flex-start; gap: 1rem; padding-bottom: 1.5rem; }
   .studio-velden { grid-template-columns: minmax(0, 1fr); }

@@ -99,7 +99,7 @@ function toon() {
     : [maak('p', leeg, 'empty')]));
 }
 
-function kaart(voorstel, openUitleg) {
+function kaart(voorstel, openUitleg, instagramActie = true) {
   const artikel = maak('article', '', 'idea');
   const kop = maak('div', '', 'idea-meta');
   const datum = maak('time', korteDatum.format(dag(voorstel.datum)));
@@ -133,6 +133,12 @@ function kaart(voorstel, openUitleg) {
     uitleg.open = openUitleg.has(uitleg.dataset.sleutel);
     uitleg.append(maak('summary', 'Waarom dit idee?'), maak('p', voorstel.onderbouwing));
     artikel.append(uitleg);
+  }
+  if (instagramActie && typeof voorstel.kanaal === 'string' && voorstel.kanaal.trim().toLowerCase() === 'instagram') {
+    const publiceer = maak('button', 'Publiceer op Instagram', 'today instagram-actie');
+    publiceer.type = 'button';
+    publiceer.addEventListener('click', () => openInstagram(voorstel));
+    artikel.append(publiceer);
   }
   return artikel;
 }
@@ -214,6 +220,7 @@ const briefingstatus = id('briefingstatus');
 const feedback = id('feedback');
 const feedbackstatus = id('feedbackstatus');
 const briefingUrl = 'https://ailab.avans.nl:5679/webhook/freekvrijn-hema-briefing';
+const instagramUrl = 'https://ailab.avans.nl:5679/webhook/freekvrijn-hema-instagram';
 let kalendersleutel;
 let aanvraagId;
 let studioBezig = false;
@@ -235,8 +242,8 @@ id('studio-sluiten').addEventListener('click', () => studio.close());
 id('feedback-overslaan').addEventListener('click', () => studio.close());
 id('naar-kalender').addEventListener('click', () => studio.close());
 
-id('kalendersleutel').addEventListener('change', async ({ target }) => {
-  const bestand = target.files[0];
+async function laadKalendersleutel(invoer, status) {
+  const bestand = invoer.files[0];
   if (!bestand) return;
   kalendersleutel = undefined;
   try {
@@ -244,11 +251,15 @@ id('kalendersleutel').addEventListener('change', async ({ target }) => {
     const inhoud = JSON.parse(await bestand.text());
     kalendersleutel = await crypto.subtle.importKey('jwk', inhoud.sleutel,
       { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
-    id('sleutelstatus').textContent = 'Sleutel geladen voor dit tabblad.';
+    status.textContent = 'Sleutel geladen voor dit tabblad.';
   } catch {
-    id('sleutelstatus').textContent = 'Dit bestand is geen geldige kalendersleutel.';
+    status.textContent = 'Dit bestand is geen geldige kalendersleutel.';
   }
-  target.value = '';
+  invoer.value = '';
+}
+
+id('kalendersleutel').addEventListener('change', ({ target }) => {
+  laadKalendersleutel(target, id('sleutelstatus'));
 });
 
 briefing.addEventListener('input', () => {
@@ -264,15 +275,19 @@ function zetStudioBezig(formulier, bezig) {
   formulier.setAttribute('aria-busy', String(bezig));
 }
 
-async function verstuur(gegevens, invoerstatus) {
-  const payload = JSON.stringify({ ...gegevens, aanvraag: aanvraagId, tijd: Date.now() });
+async function onderteken(gegevens) {
+  const payload = JSON.stringify({ ...gegevens, tijd: Date.now() });
   const signatuur = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, kalendersleutel, new TextEncoder().encode(payload));
   const handtekening = btoa(String.fromCharCode(...new Uint8Array(signatuur)))
     .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return JSON.stringify({ payload, handtekening });
+}
+
+async function verstuur(gegevens, invoerstatus) {
   const antwoord = await fetch(briefingUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-    body: JSON.stringify({ payload, handtekening }),
+    body: await onderteken({ ...gegevens, aanvraag: aanvraagId }),
     signal: AbortSignal.timeout(85000),
   });
   const resultaat = await antwoord.json().catch(() => ({}));
@@ -298,7 +313,7 @@ async function toonStudioResultaat({ nieuw, herzien, kanFeedback }) {
   id('status').textContent = laadfout
     ? 'De voorstellen zijn opgeslagen. Vernieuw de kalender om ze te zien.'
     : herzien ? 'De aangepaste voorstellen staan op de kalender.' : 'Je nieuwe voorstellen staan op de kalender.';
-  id('studio-voorstellen').replaceChildren(...nieuw.map(voorstel => kaart(voorstel, new Set())));
+  id('studio-voorstellen').replaceChildren(...nieuw.map(voorstel => kaart(voorstel, new Set(), false)));
   id('studio-titel').textContent = herzien ? 'Aangepaste voorstellen' : 'Eerste voorstellen';
   id('studio-uitleg').textContent = herzien
     ? 'Je feedback is verwerkt. Deze versie staat nu op de kalender.'
@@ -376,4 +391,109 @@ studio.addEventListener('cancel', gebeurtenis => {
 });
 studio.addEventListener('close', () => {
   if (briefing.hidden) aanvraagId = undefined;
+});
+
+const instagram = id('instagram');
+const instagramFormulier = id('instagram-formulier');
+const instagramStatus = id('instagram-status');
+const instagramKnop = id('instagram-publiceren');
+const instagramSluiten = id('instagram-sluiten');
+const instagramLink = id('instagram-link');
+const instagramSleutel = id('instagram-sleutel');
+const instagramPogingen = new Map();
+const instagramOpslag = 'hema-instagram:';
+let instagramVoorstel;
+let instagramBezig = false;
+
+function instagramPermalink(link) {
+  return typeof link === 'string' && /^https:\/\/(?:www\.)?instagram\.com\/p\/[\w-]+\/?$/.test(link);
+}
+
+function instagramPoging(sleutel) {
+  if (instagramPogingen.has(sleutel)) return instagramPogingen.get(sleutel);
+  try {
+    const poging = JSON.parse(sessionStorage.getItem(instagramOpslag + sleutel));
+    if (typeof poging?.aanvraag === 'string') {
+      if (!instagramPermalink(poging.link)) delete poging.link;
+      instagramPogingen.set(sleutel, poging);
+      return poging;
+    }
+  } catch {
+    // De knop blijft bruikbaar als de browser sessieopslag niet aanbiedt.
+  }
+}
+
+function bewaarInstagramPoging(sleutel, poging) {
+  instagramPogingen.set(sleutel, poging);
+  try {
+    sessionStorage.setItem(instagramOpslag + sleutel, JSON.stringify(poging));
+  } catch {
+    // De huidige pagina onthoudt de aanvraag ook zonder sessieopslag.
+  }
+}
+
+function openInstagram(voorstel) {
+  const sleutel = JSON.stringify([voorstel.datum, voorstel.onderwerp]);
+  instagramVoorstel = { datum: voorstel.datum, onderwerp: voorstel.onderwerp, sleutel };
+  const poging = instagramPoging(sleutel);
+  id('instagram-onderwerp').textContent = voorstel.onderwerp;
+  id('instagram-sleutelveld').hidden = Boolean(kalendersleutel);
+  instagramStatus.textContent = poging?.link ? 'Je post staat op Instagram.' : '';
+  instagramKnop.hidden = Boolean(poging?.link);
+  instagramLink.hidden = !poging?.link;
+  if (poging?.link) instagramLink.href = poging.link;
+  instagram.showModal();
+}
+
+instagramSluiten.addEventListener('click', () => instagram.close());
+instagram.addEventListener('cancel', gebeurtenis => {
+  if (instagramBezig) gebeurtenis.preventDefault();
+});
+instagramSleutel.addEventListener('change', async ({ target }) => {
+  await laadKalendersleutel(target, id('instagram-sleutelstatus'));
+});
+
+instagramFormulier.addEventListener('submit', async gebeurtenis => {
+  gebeurtenis.preventDefault();
+  if (instagramBezig || !instagramVoorstel) return;
+  if (!kalendersleutel) {
+    instagramStatus.textContent = 'Kies eerst je kalendersleutel.';
+    instagramSleutel.focus();
+    return;
+  }
+  const { datum, onderwerp, sleutel } = instagramVoorstel;
+  const poging = instagramPoging(sleutel) ?? { aanvraag: crypto.randomUUID() };
+  if (poging.link) return;
+  bewaarInstagramPoging(sleutel, poging);
+  instagramBezig = true;
+  instagramKnop.disabled = instagramSleutel.disabled = instagramSluiten.disabled = true;
+  instagramFormulier.setAttribute('aria-busy', 'true');
+  instagramStatus.textContent = 'Gemini maakt je post. Daarna verwerkt Instagram het beeld…';
+  try {
+    const antwoord = await fetch(instagramUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: await onderteken({ actie: 'publiceerInstagram', aanvraag: poging.aanvraag, datum, onderwerp }),
+      signal: AbortSignal.timeout(85000),
+    });
+    const resultaat = await antwoord.json().catch(() => ({}));
+    const link = resultaat.permalink;
+    if (antwoord.ok && instagramPermalink(link)) {
+      poging.link = link;
+      bewaarInstagramPoging(sleutel, poging);
+      instagramLink.href = link;
+      instagramLink.hidden = false;
+      instagramKnop.hidden = true;
+      instagramStatus.textContent = 'Je post staat op Instagram.';
+    } else {
+      instagramStatus.textContent = resultaat.melding ?? 'n8n kon de publicatie niet bevestigen. Controleer het oefenprofiel voordat je opnieuw probeert.';
+    }
+  } catch {
+    instagramStatus.textContent = 'De verbinding viel weg. Controleer @freekscontentkalender voordat je opnieuw probeert.';
+  } finally {
+    instagramBezig = false;
+    instagramKnop.disabled = instagramSleutel.disabled = instagramSluiten.disabled = false;
+    instagramFormulier.setAttribute('aria-busy', 'false');
+    if (poging.link) instagramLink.focus();
+  }
 });
