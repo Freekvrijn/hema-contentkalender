@@ -197,11 +197,14 @@ h1 span { color: var(--red); }
 }
 .sleutelveld input { max-width: 100%; color: var(--muted); font: inherit; font-size: .875rem; }
 .studio-actie { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem 1rem; padding: 1rem 1.5rem 1.2rem; border-top: 1px solid var(--line); }
-#briefingstatus { flex: 1 1 15rem; font-size: .93rem; color: #782436; }
+#briefingstatus, .studio-status { flex: 1 1 15rem; font-size: .93rem; color: #782436; }
+.studio-voorstellen { display: grid; gap: .75rem; padding: 1rem 1.5rem 0; }
+.studio-voorstellen .idea { margin: 0; }
+#studio-afronden[hidden] { display: none; }
 @media (max-width: 37rem) {
   .intro { flex-direction: column; align-items: flex-start; gap: 1rem; padding-bottom: 1.5rem; }
   .studio-velden { grid-template-columns: minmax(0, 1fr); }
-  .studio-kop, .studio-velden, .studio-actie { padding-inline: 1rem; }
+  .studio-kop, .studio-velden, .studio-actie, .studio-voorstellen { padding-inline: 1rem; }
   .studio-kop { position: static; }
   .agenda-header { padding: .9rem; }
   #agenda { padding: .6rem; }

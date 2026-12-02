@@ -6,8 +6,8 @@
     <meta name="description" content="De contentvoorstellen voor de HEMA-oefencase, op publicatiedatum.">
     <meta name="theme-color" content="#f7f5f4">
     <title>HEMA Contentkalender · Freek van Rijn</title>
-    <link rel="stylesheet" href="style.css?v=studio1">
-    <script type="module" src="kalender.js?v=studio1"></script>
+    <link rel="stylesheet" href="style.css?v=feedback1">
+    <script type="module" src="kalender.js?v=feedback1"></script>
   </head>
   <body>
     <header class="masthead">
@@ -66,10 +66,10 @@
     <dialog id="studio" aria-labelledby="studio-titel">
       <div class="studio-kop">
         <div>
-          <h2 id="studio-titel">Nieuwe contentbriefing</h2>
-          <p>Gemini zet je voorstellen op de kalender zodra ze klaar zijn.</p>
+          <h2 id="studio-titel" tabindex="-1">Nieuwe contentbriefing</h2>
+          <p id="studio-uitleg">Gemini zet je voorstellen op de kalender zodra ze klaar zijn.</p>
         </div>
-        <button type="button" class="sluit" id="studio-sluiten" aria-label="Briefing sluiten">×</button>
+        <button type="button" class="sluit" id="studio-sluiten" aria-label="Venster sluiten">×</button>
       </div>
       <form id="briefing">
         <div class="studio-velden">
@@ -95,6 +95,24 @@
           <p id="briefingstatus" role="status" aria-live="polite"></p>
         </div>
       </form>
+      <section id="studio-resultaat" hidden>
+        <div id="studio-voorstellen" class="studio-voorstellen"></div>
+        <form id="feedback">
+          <div class="studio-velden">
+            <label class="veld-breed">Wat wil je aanpassen?
+              <textarea name="feedback" rows="3" maxlength="1200" required placeholder="Maak de invalshoeken korter en voeg per voorstel een concrete call-to-action toe."></textarea>
+            </label>
+          </div>
+          <div class="studio-actie">
+            <button type="submit" class="primary">Verwerk mijn feedback</button>
+            <button type="button" class="today" id="feedback-overslaan">Naar de kalender</button>
+            <p class="studio-status" id="feedbackstatus" role="status"></p>
+          </div>
+        </form>
+        <div class="studio-actie" id="studio-afronden" hidden>
+          <button type="button" class="primary" id="naar-kalender">Naar de kalender</button>
+        </div>
+      </section>
     </dialog>
   </body>
 </html>

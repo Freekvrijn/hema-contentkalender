@@ -211,10 +211,19 @@ window.setInterval(() => {
 const studio = id('studio');
 const briefing = id('briefing');
 const briefingstatus = id('briefingstatus');
+const feedback = id('feedback');
+const feedbackstatus = id('feedbackstatus');
+const briefingUrl = 'https://ailab.avans.nl:5679/webhook/freekvrijn-hema-briefing';
 let kalendersleutel;
 let aanvraagId;
+let studioBezig = false;
 
 id('nieuwe-briefing').addEventListener('click', () => {
+  briefing.hidden = false;
+  id('studio-resultaat').hidden = true;
+  id('studio-titel').textContent = 'Nieuwe contentbriefing';
+  id('studio-uitleg').textContent = 'Gemini zet je voorstellen op de kalender zodra ze klaar zijn.';
+  briefingstatus.textContent = '';
   const datum = gekozenDag || vandaag();
   if (!briefing.elements.startdatum.value && datum.startsWith('2026-')) {
     briefing.elements.startdatum.value = datum;
@@ -223,6 +232,8 @@ id('nieuwe-briefing').addEventListener('click', () => {
   studio.showModal();
 });
 id('studio-sluiten').addEventListener('click', () => studio.close());
+id('feedback-overslaan').addEventListener('click', () => studio.close());
+id('naar-kalender').addEventListener('click', () => studio.close());
 
 id('kalendersleutel').addEventListener('change', async ({ target }) => {
   const bestand = target.files[0];
@@ -246,8 +257,64 @@ briefing.addEventListener('input', () => {
   briefingstatus.textContent = '';
 });
 
+function zetStudioBezig(formulier, bezig) {
+  studioBezig = bezig;
+  for (const veld of formulier.elements) veld.disabled = bezig;
+  id('studio-sluiten').disabled = bezig;
+  formulier.setAttribute('aria-busy', String(bezig));
+}
+
+async function verstuur(gegevens, invoerstatus) {
+  const payload = JSON.stringify({ ...gegevens, aanvraag: aanvraagId, tijd: Date.now() });
+  const signatuur = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, kalendersleutel, new TextEncoder().encode(payload));
+  const handtekening = btoa(String.fromCharCode(...new Uint8Array(signatuur)))
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const antwoord = await fetch(briefingUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+    body: JSON.stringify({ payload, handtekening }),
+    signal: AbortSignal.timeout(85000),
+  });
+  const resultaat = await antwoord.json().catch(() => ({}));
+  const nieuw = Array.isArray(resultaat?.voorstellen) ? resultaat.voorstellen.filter(geldigVoorstel) : [];
+  if (!antwoord.ok || !nieuw.length) {
+    invoerstatus.textContent = resultaat?.melding ?? 'De aanvraag kon niet worden verwerkt. Probeer het opnieuw.';
+    return;
+  }
+  return {
+    nieuw: nieuw.sort((a, b) => a.datum.localeCompare(b.datum)),
+    herzien: resultaat.herzien === true,
+    kanFeedback: resultaat.feedbackBeschikbaar === true,
+  };
+}
+
+async function toonStudioResultaat({ nieuw, herzien, kanFeedback }) {
+  gekozenDag = nieuw[0].datum;
+  maand = gekozenDag.slice(0, 7);
+  id('kanaal').value = '';
+  if (laadverzoek) await laadverzoek;
+  await laad();
+  id('status').hidden = false;
+  id('status').textContent = laadfout
+    ? 'De voorstellen zijn opgeslagen. Vernieuw de kalender om ze te zien.'
+    : herzien ? 'De aangepaste voorstellen staan op de kalender.' : 'Je nieuwe voorstellen staan op de kalender.';
+  id('studio-voorstellen').replaceChildren(...nieuw.map(voorstel => kaart(voorstel, new Set())));
+  id('studio-titel').textContent = herzien ? 'Aangepaste voorstellen' : 'Eerste voorstellen';
+  id('studio-uitleg').textContent = herzien
+    ? 'Je feedback is verwerkt. Deze versie staat nu op de kalender.'
+    : kanFeedback ? 'Deze voorstellen staan op de kalender. Je kunt Gemini één keer vragen ze aan te passen.'
+      : 'Deze voorstellen staan op de kalender.';
+  briefing.hidden = true;
+  id('studio-resultaat').hidden = false;
+  feedback.hidden = !kanFeedback;
+  id('studio-afronden').hidden = kanFeedback;
+  studio.scrollTop = 0;
+  if (!kanFeedback) aanvraagId = undefined;
+}
+
 briefing.addEventListener('submit', async gebeurtenis => {
   gebeurtenis.preventDefault();
+  if (studioBezig) return;
   const gegevens = Object.fromEntries(new FormData(briefing));
   if (gegevens.einddatum < gegevens.startdatum) {
     briefing.elements.einddatum.setCustomValidity('Kies een einddatum op of na de startdatum.');
@@ -260,52 +327,53 @@ briefing.addEventListener('submit', async gebeurtenis => {
     return;
   }
 
-  const velden = [...briefing.elements].filter(veld => !veld.disabled);
-  for (const veld of velden) veld.disabled = true;
-  briefing.setAttribute('aria-busy', 'true');
-  id('studio-sluiten').disabled = true;
+  zetStudioBezig(briefing, true);
   briefingstatus.textContent = 'Gemini maakt je voorstellen. Dit kan even duren…';
   try {
     aanvraagId ??= crypto.randomUUID();
-    const payload = JSON.stringify({ ...gegevens, aantal: Number(gegevens.aantal), aanvraag: aanvraagId, tijd: Date.now() });
-    const signatuur = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, kalendersleutel, new TextEncoder().encode(payload));
-    const handtekening = btoa(String.fromCharCode(...new Uint8Array(signatuur)))
-      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    const antwoord = await fetch('https://ailab.avans.nl:5679/webhook/freekvrijn-hema-briefing', {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-      body: JSON.stringify({ payload, handtekening }),
-      signal: AbortSignal.timeout(85000),
-    });
-    const resultaat = await antwoord.json().catch(() => ({}));
-    if (!antwoord.ok || !Array.isArray(resultaat.voorstellen) || !resultaat.voorstellen.length) {
-      briefingstatus.textContent = resultaat.melding ?? 'De aanvraag kon niet worden verwerkt. Probeer het opnieuw.';
-      return;
+    const resultaat = await verstuur({ ...gegevens, aantal: Number(gegevens.aantal) }, briefingstatus);
+    if (resultaat) {
+      feedback.reset();
+      feedbackstatus.textContent = '';
+      await toonStudioResultaat(resultaat);
     }
-    const nieuw = resultaat.voorstellen.filter(geldigVoorstel).sort((a, b) => a.datum.localeCompare(b.datum));
-    if (!nieuw.length) {
-      briefingstatus.textContent = 'Er kwamen geen geldige voorstellen terug. Probeer het opnieuw.';
-      return;
-    }
-    aanvraagId = undefined;
-    gekozenDag = nieuw[0].datum;
-    maand = gekozenDag.slice(0, 7);
-    id('kanaal').value = '';
-    if (laadverzoek) await laadverzoek;
-    await laad();
-    studio.close();
-    id('status').hidden = false;
-    id('status').textContent = laadfout
-      ? 'De voorstellen zijn opgeslagen. Vernieuw de kalender om ze te zien.'
-      : (nieuw.length === 1 ? 'Je voorstel staat op de kalender.' : 'Je voorstellen staan op de kalender.');
   } catch {
     briefingstatus.textContent = 'De verbinding duurde te lang of viel weg. Je kunt dezelfde aanvraag opnieuw versturen.';
   } finally {
-    for (const veld of velden) veld.disabled = false;
-    id('studio-sluiten').disabled = false;
-    briefing.removeAttribute('aria-busy');
+    zetStudioBezig(briefing, false);
+    if (briefing.hidden) id('studio-titel').focus();
+  }
+});
+
+feedback.addEventListener('input', () => {
+  feedback.elements.feedback.setCustomValidity('');
+  feedbackstatus.textContent = '';
+});
+feedback.addEventListener('submit', async gebeurtenis => {
+  gebeurtenis.preventDefault();
+  if (studioBezig) return;
+  const tekst = feedback.elements.feedback.value.trim();
+  if (!tekst) {
+    feedback.elements.feedback.setCustomValidity('Vul in wat je wilt aanpassen.');
+    feedback.elements.feedback.reportValidity();
+    return;
+  }
+  zetStudioBezig(feedback, true);
+  feedbackstatus.textContent = 'Gemini verwerkt je feedback. Dit kan even duren…';
+  try {
+    const resultaat = await verstuur({ feedback: tekst }, feedbackstatus);
+    if (resultaat?.herzien) await toonStudioResultaat(resultaat);
+    else if (resultaat) feedbackstatus.textContent = 'De aangepaste voorstellen kwamen niet terug. Probeer het opnieuw.';
+  } catch {
+    feedbackstatus.textContent = 'De verbinding viel weg. Je kunt je feedback opnieuw versturen.';
+  } finally {
+    zetStudioBezig(feedback, false);
+    if (feedback.hidden) id('studio-titel').focus();
   }
 });
 studio.addEventListener('cancel', gebeurtenis => {
-  if (id('genereer').disabled) gebeurtenis.preventDefault();
+  if (studioBezig) gebeurtenis.preventDefault();
+});
+studio.addEventListener('close', () => {
+  if (briefing.hidden) aanvraagId = undefined;
 });
