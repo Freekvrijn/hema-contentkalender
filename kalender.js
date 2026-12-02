@@ -225,6 +225,39 @@ let kalendersleutel;
 let aanvraagId;
 let studioBezig = false;
 
+async function sleutelOpslag(sleutel) {
+  const opslag = await new Promise((resolve, reject) => {
+    const verzoek = indexedDB.open('hema-contentkalender', 1);
+    verzoek.onupgradeneeded = () => verzoek.result.createObjectStore('toegang');
+    verzoek.onerror = () => reject(verzoek.error);
+    verzoek.onsuccess = () => resolve(verzoek.result);
+  });
+  try {
+    return await new Promise((resolve, reject) => {
+      const transactie = opslag.transaction('toegang', sleutel ? 'readwrite' : 'readonly');
+      const geheugen = transactie.objectStore('toegang');
+      const verzoek = sleutel ? geheugen.put(sleutel, 'kalendersleutel') : geheugen.get('kalendersleutel');
+      transactie.oncomplete = () => resolve(verzoek.result);
+      transactie.onabort = () => reject(transactie.error);
+    });
+  } finally {
+    opslag.close();
+  }
+}
+
+function toonSleutelvelden(tonen) {
+  for (const naam of ['briefing-sleutelveld', 'instagram-sleutelveld']) id(naam).hidden = !tonen;
+}
+
+const sleutelGereed = sleutelOpslag().then(opgeslagen => {
+  if (opgeslagen?.type === 'private' && opgeslagen.extractable === false &&
+      opgeslagen.algorithm?.name === 'ECDSA' && opgeslagen.algorithm.namedCurve === 'P-256' &&
+      opgeslagen.usages?.includes('sign')) {
+    kalendersleutel = opgeslagen;
+    toonSleutelvelden(false);
+  }
+}, () => {});
+
 id('nieuwe-briefing').addEventListener('click', () => {
   briefing.hidden = false;
   id('studio-resultaat').hidden = true;
@@ -245,13 +278,19 @@ id('naar-kalender').addEventListener('click', () => studio.close());
 async function laadKalendersleutel(invoer, status) {
   const bestand = invoer.files[0];
   if (!bestand) return;
-  kalendersleutel = undefined;
   try {
     if (bestand.size > 4096) throw new Error();
     const inhoud = JSON.parse(await bestand.text());
-    kalendersleutel = await crypto.subtle.importKey('jwk', inhoud.sleutel,
+    const sleutel = await crypto.subtle.importKey('jwk', inhoud.sleutel,
       { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
-    status.textContent = 'Sleutel geladen voor dit tabblad.';
+    await sleutelGereed;
+    kalendersleutel = sleutel;
+    try {
+      await sleutelOpslag(sleutel);
+      toonSleutelvelden(false);
+    } catch {
+      status.textContent = 'Sleutel geladen. Deze browser kan de sleutel alleen voor dit tabblad bewaren.';
+    }
   } catch {
     status.textContent = 'Dit bestand is geen geldige kalendersleutel.';
   }
@@ -291,6 +330,9 @@ async function verstuur(gegevens, invoerstatus) {
     signal: AbortSignal.timeout(85000),
   });
   const resultaat = await antwoord.json().catch(() => ({}));
+  if (antwoord.status === 403 && resultaat.melding === 'Kies de juiste kalendersleutel en probeer opnieuw.') {
+    toonSleutelvelden(true);
+  }
   const nieuw = Array.isArray(resultaat?.voorstellen) ? resultaat.voorstellen.filter(geldigVoorstel) : [];
   if (!antwoord.ok || !nieuw.length) {
     invoerstatus.textContent = resultaat?.melding ?? 'De aanvraag kon niet worden verwerkt. Probeer het opnieuw.';
@@ -329,6 +371,7 @@ async function toonStudioResultaat({ nieuw, herzien, kanFeedback }) {
 
 briefing.addEventListener('submit', async gebeurtenis => {
   gebeurtenis.preventDefault();
+  await sleutelGereed;
   if (studioBezig) return;
   const gegevens = Object.fromEntries(new FormData(briefing));
   if (gegevens.einddatum < gegevens.startdatum) {
@@ -437,7 +480,6 @@ function openInstagram(voorstel) {
   instagramVoorstel = { datum: voorstel.datum, onderwerp: voorstel.onderwerp, sleutel };
   const poging = instagramPoging(sleutel);
   id('instagram-onderwerp').textContent = voorstel.onderwerp;
-  id('instagram-sleutelveld').hidden = Boolean(kalendersleutel);
   instagramStatus.textContent = poging?.link ? 'Je post staat op Instagram.' : '';
   instagramKnop.hidden = Boolean(poging?.link);
   instagramLink.hidden = !poging?.link;
@@ -455,6 +497,7 @@ instagramSleutel.addEventListener('change', async ({ target }) => {
 
 instagramFormulier.addEventListener('submit', async gebeurtenis => {
   gebeurtenis.preventDefault();
+  await sleutelGereed;
   if (instagramBezig || !instagramVoorstel) return;
   if (!kalendersleutel) {
     instagramStatus.textContent = 'Kies eerst je kalendersleutel.';
@@ -477,6 +520,9 @@ instagramFormulier.addEventListener('submit', async gebeurtenis => {
       signal: AbortSignal.timeout(85000),
     });
     const resultaat = await antwoord.json().catch(() => ({}));
+    if (antwoord.status === 403 && resultaat.melding === 'Kies de juiste kalendersleutel en probeer opnieuw.') {
+      toonSleutelvelden(true);
+    }
     const link = resultaat.permalink;
     if (antwoord.ok && instagramPermalink(link)) {
       poging.link = link;

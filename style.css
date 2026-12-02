@@ -217,7 +217,7 @@ h1 span { color: var(--red); }
 .instagram-actie:hover, #instagram-link:hover { border-color: #9b9693; }
 .instagram-onderwerp { padding: .95rem 1.5rem; font-weight: 650; }
 #instagram-sleutelveld { margin: 0 1.5rem 1rem; }
-#instagram-sleutelveld[hidden], #instagram-link[hidden], #instagram-publiceren[hidden] { display: none; }
+.sleutelveld[hidden], #instagram-link[hidden], #instagram-publiceren[hidden] { display: none; }
 @media (max-width: 37rem) {
   .intro { flex-direction: column; align-items: flex-start; gap: 1rem; padding-bottom: 1.5rem; }
   .studio-velden { grid-template-columns: minmax(0, 1fr); }

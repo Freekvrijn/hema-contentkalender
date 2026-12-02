@@ -6,8 +6,8 @@
     <meta name="description" content="De contentvoorstellen voor de HEMA-oefencase, op publicatiedatum.">
     <meta name="theme-color" content="#f7f5f4">
     <title>HEMA Contentkalender · Freek van Rijn</title>
-    <link rel="stylesheet" href="style.css?v=instagram1">
-    <script type="module" src="kalender.js?v=instagram1"></script>
+    <link rel="stylesheet" href="style.css?v=sleutel1">
+    <script type="module" src="kalender.js?v=sleutel1"></script>
   </head>
   <body>
     <header class="masthead">
@@ -85,8 +85,8 @@
           <label class="veld-breed">Extra aanwijzingen <span class="optioneel">Optioneel</span>
             <textarea name="prompt" rows="3" maxlength="1200" placeholder="Houd het luchtig en voeg per voorstel een korte call-to-action toe."></textarea>
           </label>
-          <div class="sleutelveld veld-breed">
-            <div><label for="kalendersleutel">Kalendersleutel</label><p id="sleutelstatus">Kies je sleutelbestand om ideeën toe te voegen.</p></div>
+          <div class="sleutelveld veld-breed" id="briefing-sleutelveld">
+            <div><label for="kalendersleutel">Kalendersleutel</label><p id="sleutelstatus">Kies je sleutelbestand één keer op deze browser.</p></div>
             <input id="kalendersleutel" type="file" accept=".json,application/json" aria-describedby="sleutelstatus">
           </div>
         </div>
@@ -128,7 +128,7 @@
         <div class="sleutelveld" id="instagram-sleutelveld">
           <div>
             <label for="instagram-sleutel">Kalendersleutel</label>
-            <p id="instagram-sleutelstatus">Kies je sleutelbestand om te publiceren.</p>
+            <p id="instagram-sleutelstatus">Kies je sleutelbestand één keer op deze browser.</p>
           </div>
           <input id="instagram-sleutel" type="file" accept=".json,application/json" aria-describedby="instagram-sleutelstatus">
         </div>
