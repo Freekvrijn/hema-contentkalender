@@ -6,8 +6,8 @@
     <meta name="description" content="De contentvoorstellen voor de HEMA-oefencase, op publicatiedatum.">
     <meta name="theme-color" content="#f7f5f4">
     <title>HEMA Contentkalender · Freek van Rijn</title>
-    <link rel="stylesheet" href="style.css?v=sleutel1">
-    <script type="module" src="kalender.js?v=sleutel1"></script>
+    <link rel="stylesheet" href="style.css?v=proef1">
+    <script type="module" src="kalender.js?v=proef1"></script>
   </head>
   <body>
     <header class="masthead">
@@ -61,6 +61,7 @@
         </section>
       </div>
       <noscript><p>Schakel JavaScript in om de kalender te gebruiken.</p></noscript>
+      <button type="button" class="beheer" id="beheer">Beheer</button>
     </main>
 
     <dialog id="studio" aria-labelledby="studio-titel">
@@ -85,10 +86,6 @@
           <label class="veld-breed">Extra aanwijzingen <span class="optioneel">Optioneel</span>
             <textarea name="prompt" rows="3" maxlength="1200" placeholder="Houd het luchtig en voeg per voorstel een korte call-to-action toe."></textarea>
           </label>
-          <div class="sleutelveld veld-breed" id="briefing-sleutelveld">
-            <div><label for="kalendersleutel">Kalendersleutel</label><p id="sleutelstatus">Kies je sleutelbestand één keer op deze browser.</p></div>
-            <input id="kalendersleutel" type="file" accept=".json,application/json" aria-describedby="sleutelstatus">
-          </div>
         </div>
         <div class="studio-actie">
           <button type="submit" class="primary" id="genereer">Maak voorstellen</button>
@@ -118,19 +115,16 @@
     <dialog id="instagram" aria-labelledby="instagram-titel">
       <div class="studio-kop">
         <div>
-          <h2 id="instagram-titel">Publiceer op Instagram</h2>
-          <p>Gemini maakt een caption en beeld bij dit voorstel. n8n plaatst de post op @freekscontentkalender.</p>
+          <h2 id="instagram-titel">Instagram-voorbeeld</h2>
+          <p id="instagram-uitleg">Gemini maakt een caption en beeld bij dit voorstel.</p>
         </div>
         <button type="button" class="sluit" id="instagram-sluiten" aria-label="Venster sluiten">×</button>
       </div>
       <form id="instagram-formulier">
         <p id="instagram-onderwerp" class="instagram-onderwerp"></p>
-        <div class="sleutelveld" id="instagram-sleutelveld">
-          <div>
-            <label for="instagram-sleutel">Kalendersleutel</label>
-            <p id="instagram-sleutelstatus">Kies je sleutelbestand één keer op deze browser.</p>
-          </div>
-          <input id="instagram-sleutel" type="file" accept=".json,application/json" aria-describedby="instagram-sleutelstatus">
+        <div id="instagram-voorbeeld" hidden>
+          <img id="instagram-beeld" alt="">
+          <p id="instagram-caption"></p>
         </div>
         <div class="studio-actie">
           <button type="submit" class="primary" id="instagram-publiceren">Maak en publiceer post</button>
@@ -138,6 +132,20 @@
           <p class="studio-status" id="instagram-status" role="status"></p>
         </div>
       </form>
+    </dialog>
+
+    <dialog id="beheer-dialoog" aria-labelledby="beheer-titel">
+      <div class="studio-kop">
+        <div>
+          <h2 id="beheer-titel">Kalenderbeheer</h2>
+          <p>Voor het opslaan op de gedeelde kalender en publiceren op je Instagram-profiel.</p>
+        </div>
+        <button type="button" class="sluit" id="beheer-sluiten" aria-label="Venster sluiten">×</button>
+      </div>
+      <div class="sleutelveld">
+        <div><label for="kalendersleutel">Kalendersleutel</label><p id="sleutelstatus" role="status">Kies je sleutelbestand één keer op deze browser.</p></div>
+        <input id="kalendersleutel" type="file" accept=".json,application/json" aria-describedby="sleutelstatus">
+      </div>
     </dialog>
   </body>
 </html>
