@@ -1,5 +1,8 @@
+import { demoVoorstellen, pasDemoVoorstellenAan } from './browserdemo.js?v=1';
+
 const feedUrl = 'https://ailab.avans.nl:5679/webhook/freekvrijn-hema-contentkalender';
 const avansNetwerkAdvies = 'Controleer je verbinding met Avans-wifi of de Avans-VPN.';
+const demoUitleg = 'Browserdemo met sjablonen. Voor live Gemini gebruik je Avans-wifi of de Avans-VPN.';
 const maandFormaat = new Intl.DateTimeFormat('nl-NL', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const dagFormaat = new Intl.DateTimeFormat('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const korteDatum = new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -114,6 +117,7 @@ function kaart(voorstel, openUitleg, instagramActie = true) {
   const datum = maak('time', korteDatum.format(dag(voorstel.datum)));
   datum.dateTime = voorstel.datum;
   kop.append(datum);
+  if (voorstel.browserdemo) kop.append(maak('span', 'Browserdemo', 'channel demo-label'));
   if (voorstel.kanaal) {
     const kanaal = maak('span', voorstel.kanaal, 'channel');
     kanaal.dataset.kanaal = voorstel.kanaal.toLowerCase();
@@ -145,7 +149,7 @@ function kaart(voorstel, openUitleg, instagramActie = true) {
   }
   if (instagramActie && typeof voorstel.kanaal === 'string' && voorstel.kanaal.trim().toLowerCase() === 'instagram') {
     const publiceer = maak('button', kalendersleutel && !proefVoorstellen.includes(voorstel)
-      ? 'Publiceer op Instagram' : 'Instagram-voorbeeld', 'today instagram-actie');
+      ? 'Publiceer op Instagram' : voorstel.browserdemo ? 'Instagram-concept' : 'Instagram-voorbeeld', 'today instagram-actie');
     publiceer.type = 'button';
     publiceer.addEventListener('click', () => openInstagram(voorstel));
     artikel.append(publiceer);
@@ -187,13 +191,20 @@ async function haalVoorstellen() {
     id('status').hidden = true;
   } catch {
     laadfout = true;
-    id('status').textContent = eerderGeladen
-      ? 'Vernieuwen mislukt. Je ziet de laatst geladen voorstellen.'
-      : `De kalender is niet bereikbaar. ${avansNetwerkAdvies}`;
-    id('status').hidden = false;
+    toonVerbindingsstatus();
   } finally {
     id('vernieuw').disabled = false;
     toon();
+  }
+}
+
+function toonVerbindingsstatus() {
+  id('status').textContent = kalendersleutel
+    ? `De gedeelde kalender is niet bereikbaar. ${avansNetwerkAdvies}`
+    : 'Open Nieuw voorstel om de browserdemo te proberen. Je kunt je eigen briefing invullen.';
+  id('status').hidden = false;
+  if (id('studio').open && !id('briefing').hidden && !kalendersleutel) {
+    id('studio-uitleg').textContent = demoUitleg;
   }
 }
 
@@ -265,6 +276,7 @@ const sleutelGereed = sleutelOpslag().then(opgeslagen => {
       opgeslagen.usages?.includes('sign')) {
     kalendersleutel = opgeslagen;
     id('sleutelstatus').textContent = 'Beheertoegang is actief op deze browser.';
+    if (laadfout) toonVerbindingsstatus();
     toon();
   }
 }, () => {});
@@ -276,7 +288,7 @@ id('nieuwe-briefing').addEventListener('click', () => {
   id('studio-titel').textContent = 'Nieuwe briefing';
   id('studio-uitleg').textContent = kalendersleutel
     ? 'Je voorstellen komen op de gedeelde kalender.'
-    : 'Je voorstellen blijven in dit tabblad.';
+    : laadfout ? demoUitleg : 'Je voorstellen blijven in dit tabblad.';
   briefingstatus.textContent = '';
   const datum = gekozenDag || vandaag();
   if (!briefing.elements.startdatum.value && datum.startsWith('2026-')) {
@@ -302,6 +314,7 @@ async function laadKalendersleutel(invoer, status) {
       { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
     await sleutelGereed;
     kalendersleutel = sleutel;
+    if (laadfout) toonVerbindingsstatus();
     toon();
     try {
       await sleutelOpslag(sleutel);
@@ -319,7 +332,8 @@ id('kalendersleutel').addEventListener('change', ({ target }) => {
   laadKalendersleutel(target, id('sleutelstatus'));
 });
 
-briefing.addEventListener('input', () => {
+briefing.addEventListener('input', ({ target }) => {
+  target.setCustomValidity('');
   aanvraagId = undefined;
   briefing.elements.einddatum.setCustomValidity('');
   briefingstatus.textContent = '';
@@ -375,6 +389,23 @@ async function verstuur(gegevens, invoerstatus) {
   };
 }
 
+function maakDemoResultaat(gegevens) {
+  proefBriefing = gegevens;
+  return { nieuw: demoVoorstellen(gegevens), herzien: false, kanFeedback: true, gast: true };
+}
+
+async function maakEersteVoorstellen(gegevens) {
+  if (kalendersleutel) return verstuur(gegevens, briefingstatus);
+  if (laadverzoek) await laadverzoek;
+  if (laadfout) return maakDemoResultaat(gegevens);
+  try {
+    return await verstuur(gegevens, briefingstatus);
+  } catch (fout) {
+    if (fout?.name !== 'TypeError' && fout?.name !== 'TimeoutError') throw fout;
+    return maakDemoResultaat(gegevens);
+  }
+}
+
 async function toonStudioResultaat({ nieuw, herzien, kanFeedback, gast }) {
   gekozenDag = nieuw[0].datum;
   maand = gekozenDag.slice(0, 7);
@@ -398,6 +429,14 @@ async function toonStudioResultaat({ nieuw, herzien, kanFeedback, gast }) {
   id('studio-uitleg').textContent = herzien
     ? `Je feedback is verwerkt. Deze versie staat nu ${bestemming}.`
     : `De voorstellen staan ${bestemming}.${kanFeedback ? ' Je kunt Gemini één keer vragen ze aan te passen.' : ''}`;
+  const browserdemo = nieuw[0].browserdemo === true;
+  if (browserdemo) {
+    id('studio-titel').textContent = herzien ? 'Demovoorstellen aangepast' : 'Je demovoorstellen';
+    id('studio-uitleg').textContent = `${demoUitleg}${kanFeedback ? ' Probeer één aanpassing.' : ''}`;
+  }
+  feedback.elements.feedback.placeholder = browserdemo
+    ? 'Bijvoorbeeld: Maak het korter. Call-to-action: Welke kies jij?'
+    : 'Maak de invalshoeken korter en voeg per voorstel een concrete call-to-action toe.';
   briefing.hidden = true;
   studioResultaat.hidden = false;
   feedback.hidden = !kanFeedback;
@@ -410,17 +449,24 @@ briefing.addEventListener('submit', async gebeurtenis => {
   gebeurtenis.preventDefault();
   await sleutelGereed;
   if (studioBezig) return;
-  const gegevens = Object.fromEntries(new FormData(briefing));
+  const gegevens = Object.fromEntries([...new FormData(briefing)].map(([naam, waarde]) => [naam, waarde.trim()]));
+  for (const naam of ['doelgroep', 'categorie', 'doel']) {
+    if (!gegevens[naam]) {
+      briefing.elements[naam].setCustomValidity('Vul dit veld in.');
+      briefing.elements[naam].reportValidity();
+      return;
+    }
+  }
   if (gegevens.einddatum < gegevens.startdatum) {
     briefing.elements.einddatum.setCustomValidity('Kies een einddatum op of na de startdatum.');
     briefing.elements.einddatum.reportValidity();
     return;
   }
   zetStudioBezig(briefing, true);
-  briefingstatus.textContent = 'Gemini maakt je voorstellen. Dit kan even duren…';
+  briefingstatus.textContent = 'Je voorstellen worden gemaakt…';
   try {
     aanvraagId ??= crypto.randomUUID();
-    const resultaat = await verstuur({ ...gegevens, aantal: Number(gegevens.aantal) }, briefingstatus);
+    const resultaat = await maakEersteVoorstellen({ ...gegevens, aantal: Number(gegevens.aantal) });
     if (resultaat) {
       feedback.reset();
       feedbackstatus.textContent = '';
@@ -447,6 +493,16 @@ feedback.addEventListener('submit', async gebeurtenis => {
   if (!tekst) {
     feedback.elements.feedback.setCustomValidity('Vul in wat je wilt aanpassen.');
     feedback.elements.feedback.reportValidity();
+    return;
+  }
+  if (proefVoorstellen[0]?.browserdemo && proefBriefing) {
+    const nieuw = pasDemoVoorstellenAan(proefBriefing, proefVoorstellen, tekst);
+    if (!nieuw) {
+      feedbackstatus.textContent = 'Kies voor kortere tekst, een andere invalshoek of zet je eigen vraag achter “Call-to-action:”.';
+      return;
+    }
+    await toonStudioResultaat({ nieuw, herzien: true, kanFeedback: false, gast: true });
+    id('studio-titel').focus({ preventScroll: true });
     return;
   }
   zetStudioBezig(feedback, true);
@@ -510,9 +566,10 @@ function bewaarInstagramPoging(sleutel, poging) {
 
 function openInstagram(voorstel) {
   const sleutel = JSON.stringify([voorstel.datum, voorstel.onderwerp]);
-  const publiceren = Boolean(kalendersleutel) && !proefVoorstellen.includes(voorstel);
+  const publiceren = Boolean(kalendersleutel) && !voorstel.browserdemo && !proefVoorstellen.includes(voorstel);
   instagramVoorstel = { voorstel, sleutel, publiceren };
   const poging = publiceren ? instagramPoging(sleutel) : undefined;
+  id('instagram-beeld').hidden = Boolean(voorstel.browserdemo);
   id('instagram-titel').textContent = publiceren ? 'Publiceer op Instagram' : 'Instagram-voorbeeld';
   id('instagram-uitleg').textContent = publiceren
     ? 'Gemini maakt een caption en beeld. n8n plaatst de post op @freekscontentkalender.'
@@ -525,6 +582,13 @@ function openInstagram(voorstel) {
   instagramVoorbeeld.hidden = true;
   id('instagram-beeld').removeAttribute('src');
   if (poging?.link) instagramLink.href = poging.link;
+  if (voorstel.browserdemo) {
+    id('instagram-titel').textContent = 'Instagram-concept';
+    id('instagram-uitleg').textContent = 'Voorbeeldcaption uit de browserdemo. Gemini maakt afbeeldingen bij live voorstellen op het Avans-netwerk.';
+    id('instagram-caption').textContent = `${voorstel.invalshoek}\n\n${voorstel.callToAction}`;
+    instagramVoorbeeld.hidden = false;
+    instagramKnop.hidden = true;
+  }
   instagram.showModal();
 }
 

@@ -288,3 +288,6 @@ h1 span { color: var(--red); }
   #briefing .studio-actie { display: grid; }
   #briefingstatus { order: -1; }
 }
+
+.demo-label { color: #47516a; background: #e9edf7; }
+#instagram-beeld[hidden] { display: none; }
