@@ -1,4 +1,5 @@
 const feedUrl = 'https://ailab.avans.nl:5679/webhook/freekvrijn-hema-contentkalender';
+const avansNetwerkAdvies = 'Controleer je verbinding met Avans-wifi of de Avans-VPN.';
 const maandFormaat = new Intl.DateTimeFormat('nl-NL', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const dagFormaat = new Intl.DateTimeFormat('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const korteDatum = new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -188,7 +189,7 @@ async function haalVoorstellen() {
     laadfout = true;
     id('status').textContent = eerderGeladen
       ? 'Vernieuwen mislukt. Je ziet de laatst geladen voorstellen.'
-      : 'De kalender kan nu niet worden geladen.';
+      : `De kalender is niet bereikbaar. ${avansNetwerkAdvies}`;
     id('status').hidden = false;
   } finally {
     id('vernieuw').disabled = false;
@@ -425,8 +426,10 @@ briefing.addEventListener('submit', async gebeurtenis => {
       feedbackstatus.textContent = '';
       await toonStudioResultaat(resultaat);
     }
-  } catch {
-    briefingstatus.textContent = 'De verbinding duurde te lang of viel weg. Je kunt dezelfde aanvraag opnieuw versturen.';
+  } catch (fout) {
+    briefingstatus.textContent = fout?.name === 'TimeoutError'
+      ? 'De Avans-server deed te lang over het antwoord. Probeer het opnieuw.'
+      : `De aanvraag kwam niet door. ${avansNetwerkAdvies} Probeer het daarna opnieuw.`;
   } finally {
     zetStudioBezig(briefing, false);
     if (briefing.hidden) id('studio-titel').focus({ preventScroll: true });
