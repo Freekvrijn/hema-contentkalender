@@ -468,12 +468,12 @@ async function toonStudioResultaat({ nieuw, herzien, kanFeedback, gast }) {
   if (!kanFeedback) aanvraagId = undefined;
 }
 
-async function publiceerLiveDemo(voorstel) {
+async function publiceerLiveDemo(voorstel, aanvraag) {
   liveDemoResultaat.hidden = false;
   liveDemoStatus.textContent = 'Je Instagram-post wordt gemaakt en gepubliceerd. Dit kan even duren…';
   try {
     const { antwoord, resultaat } = await postJson(liveDemoUrl, JSON.stringify({
-      demo: demoCode, aanvraag: aanvraagId, kanaal: voorstel.kanaal, datum: voorstel.datum,
+      demo: demoCode, aanvraag, kanaal: voorstel.kanaal, datum: voorstel.datum,
       onderwerp: voorstel.onderwerp, invalshoek: voorstel.invalshoek, callToAction: voorstel.callToAction,
     }));
     if (antwoord.ok && resultaat.gepubliceerd === true && instagramPermalink(resultaat.permalink)) {
@@ -508,7 +508,7 @@ briefing.addEventListener('submit', async gebeurtenis => {
   zetStudioBezig(briefing, true);
   briefingstatus.textContent = 'Je voorstellen worden gemaakt…';
   try {
-    aanvraagId ??= crypto.randomUUID();
+    const aanvraag = aanvraagId ??= crypto.randomUUID();
     const direct = liveDemo && gegevens.kanaal === 'Instagram';
     const invoer = { ...gegevens, aantal: direct ? 1 : Number(gegevens.aantal) };
     const resultaat = direct ? await verstuur(invoer, briefingstatus) : await maakEersteVoorstellen(invoer);
@@ -516,7 +516,7 @@ briefing.addEventListener('submit', async gebeurtenis => {
       feedback.reset();
       feedbackstatus.textContent = '';
       await toonStudioResultaat(direct ? { ...resultaat, kanFeedback: false } : resultaat);
-      if (direct) await publiceerLiveDemo(resultaat.nieuw[0]);
+      if (direct) await publiceerLiveDemo(resultaat.nieuw[0], aanvraag);
     }
   } catch (fout) {
     briefingstatus.textContent = fout?.name === 'TimeoutError'
