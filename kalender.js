@@ -1,5 +1,7 @@
 import { demoVoorstellen, pasDemoVoorstellenAan } from './browserdemo.js?v=1';
 
+const demoCode = new URLSearchParams(location.hash.slice(1)).get('instademo') ?? '';
+const liveDemo = /^[a-f0-9]{48}$/.test(demoCode);
 const feedUrl = 'https://ailab.avans.nl:5679/webhook/freekvrijn-hema-contentkalender';
 const avansNetwerkAdvies = 'Controleer je verbinding met Avans-wifi of de Avans-VPN.';
 const demoUitleg = 'Browserdemo met sjablonen. Voor live Gemini gebruik je Avans-wifi of de Avans-VPN.';
@@ -203,7 +205,7 @@ function toonVerbindingsstatus() {
     ? `De gedeelde kalender is niet bereikbaar. ${avansNetwerkAdvies}`
     : 'Open Nieuw voorstel om de browserdemo te proberen. Je kunt je eigen briefing invullen.';
   id('status').hidden = false;
-  if (id('studio').open && !id('briefing').hidden && !kalendersleutel) {
+  if (id('studio').open && !id('briefing').hidden && !kalendersleutel && !liveDemo) {
     id('studio-uitleg').textContent = demoUitleg;
   }
 }
@@ -245,6 +247,20 @@ const feedbackstatus = id('feedbackstatus');
 const briefingUrl = 'https://ailab.avans.nl:5679/webhook/freekvrijn-hema-briefing';
 const instagramUrl = 'https://ailab.avans.nl:5679/webhook/freekvrijn-hema-instagram';
 const proefUrl = 'https://ailab.avans.nl:5679/webhook/freekvrijn-hema-proberen';
+const liveDemoUrl = 'https://ailab.avans.nl:5679/webhook/freekvrijn-hema-live-instademo';
+id('live-demo-melding').hidden = !liveDemo;
+const liveDemoResultaat = id('live-demo-resultaat');
+const liveDemoStatus = id('live-demo-status');
+const liveDemoPost = id('live-demo-post');
+
+function toonLiveDemoKnop() {
+  const meteenPubliceren = liveDemo && briefing.elements.kanaal.value === 'Instagram';
+  id('genereer').textContent = meteenPubliceren ? 'Maak en publiceer op Instagram' : 'Maak voorstellen';
+  if (liveDemo) id('studio-uitleg').textContent = meteenPubliceren
+    ? 'Je briefing wordt één echte post op @freekscontentkalender.'
+    : 'Je voorstellen blijven in dit tabblad.';
+}
+
 const beheer = id('beheer-dialoog');
 let aanvraagId;
 let proefBriefing;
@@ -285,6 +301,10 @@ id('nieuwe-briefing').addEventListener('click', () => {
   proefBriefing = undefined;
   briefing.hidden = false;
   studioResultaat.hidden = true;
+  liveDemoResultaat.hidden = true;
+  liveDemoPost.hidden = true;
+  liveDemoPost.removeAttribute('href');
+  liveDemoStatus.textContent = '';
   id('studio-titel').textContent = 'Nieuwe briefing';
   id('studio-uitleg').textContent = kalendersleutel
     ? 'Je voorstellen komen op de gedeelde kalender.'
@@ -295,6 +315,7 @@ id('nieuwe-briefing').addEventListener('click', () => {
     briefing.elements.startdatum.value = datum;
     briefing.elements.einddatum.value = datum;
   }
+  toonLiveDemoKnop();
   studio.showModal();
   briefingVelden.scrollTop = 0;
 });
@@ -331,6 +352,8 @@ async function laadKalendersleutel(invoer, status) {
 id('kalendersleutel').addEventListener('change', ({ target }) => {
   laadKalendersleutel(target, id('sleutelstatus'));
 });
+
+briefing.elements.kanaal.addEventListener('change', toonLiveDemoKnop);
 
 briefing.addEventListener('input', ({ target }) => {
   target.setCustomValidity('');
@@ -445,6 +468,26 @@ async function toonStudioResultaat({ nieuw, herzien, kanFeedback, gast }) {
   if (!kanFeedback) aanvraagId = undefined;
 }
 
+async function publiceerLiveDemo(voorstel) {
+  liveDemoResultaat.hidden = false;
+  liveDemoStatus.textContent = 'Je Instagram-post wordt gemaakt en gepubliceerd. Dit kan even duren…';
+  try {
+    const { antwoord, resultaat } = await postJson(liveDemoUrl, JSON.stringify({
+      demo: demoCode, aanvraag: aanvraagId, kanaal: voorstel.kanaal, datum: voorstel.datum,
+      onderwerp: voorstel.onderwerp, invalshoek: voorstel.invalshoek, callToAction: voorstel.callToAction,
+    }));
+    if (antwoord.ok && resultaat.gepubliceerd === true && instagramPermalink(resultaat.permalink)) {
+      liveDemoStatus.textContent = 'Je post staat op @freekscontentkalender.';
+      liveDemoPost.href = resultaat.permalink;
+      liveDemoPost.hidden = false;
+      return;
+    }
+    liveDemoStatus.textContent = resultaat.melding ?? 'Instagram kon de publicatie niet bevestigen. Controleer het profiel.';
+  } catch {
+    liveDemoStatus.textContent = 'De bevestiging kwam niet terug. Controleer eerst @freekscontentkalender op je post.';
+  }
+}
+
 briefing.addEventListener('submit', async gebeurtenis => {
   gebeurtenis.preventDefault();
   await sleutelGereed;
@@ -466,11 +509,14 @@ briefing.addEventListener('submit', async gebeurtenis => {
   briefingstatus.textContent = 'Je voorstellen worden gemaakt…';
   try {
     aanvraagId ??= crypto.randomUUID();
-    const resultaat = await maakEersteVoorstellen({ ...gegevens, aantal: Number(gegevens.aantal) });
+    const direct = liveDemo && gegevens.kanaal === 'Instagram';
+    const invoer = { ...gegevens, aantal: direct ? 1 : Number(gegevens.aantal) };
+    const resultaat = direct ? await verstuur(invoer, briefingstatus) : await maakEersteVoorstellen(invoer);
     if (resultaat) {
       feedback.reset();
       feedbackstatus.textContent = '';
-      await toonStudioResultaat(resultaat);
+      await toonStudioResultaat(direct ? { ...resultaat, kanFeedback: false } : resultaat);
+      if (direct) await publiceerLiveDemo(resultaat.nieuw[0]);
     }
   } catch (fout) {
     briefingstatus.textContent = fout?.name === 'TimeoutError'

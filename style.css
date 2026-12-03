@@ -291,3 +291,14 @@ h1 span { color: var(--red); }
 
 .demo-label { color: #47516a; background: #e9edf7; }
 #instagram-beeld[hidden] { display: none; }
+
+.live-demo-melding {
+  padding: .8rem 1rem;
+  margin-bottom: .85rem;
+  border: 1px solid var(--line);
+  border-radius: .6rem;
+  background: var(--red-soft);
+  color: #861226;
+}
+.live-demo-melding a:not([hidden]) { display: inline-block; margin-top: .35rem; font-weight: 720; }
+#live-demo-resultaat[hidden], #live-demo-melding[hidden] { display: none; }

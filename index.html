@@ -6,8 +6,8 @@
     <meta name="description" content="De contentvoorstellen voor de HEMA-oefencase, op publicatiedatum.">
     <meta name="theme-color" content="#f7f5f4">
     <title>HEMA Contentkalender · Freek van Rijn</title>
-    <link rel="stylesheet" href="style.css?v=browserdemo1">
-    <script type="module" src="kalender.js?v=browserdemo1"></script>
+    <link rel="stylesheet" href="style.css?v=instademo1">
+    <script type="module" src="kalender.js?v=instademo1"></script>
   </head>
   <body>
     <header class="masthead">
@@ -25,6 +25,8 @@
         </div>
         <button type="button" class="primary intro-action" id="nieuwe-briefing"><span aria-hidden="true">+</span> Nieuw voorstel</button>
       </div>
+
+      <p class="live-demo-melding" id="live-demo-melding" hidden><strong>Live Instagramdemo.</strong> Kies Instagram om je briefing automatisch als één post te publiceren op @freekscontentkalender. Gebruik Avans-wifi of de Avans-VPN.</p>
 
       <div class="tools">
         <div class="month-nav" aria-label="Maand kiezen">
@@ -101,6 +103,12 @@
         </div>
       </form>
       <section id="studio-resultaat" hidden>
+        <div class="studio-velden" id="live-demo-resultaat" hidden>
+          <div class="veld-breed live-demo-melding">
+            <p id="live-demo-status" role="status"></p>
+            <a id="live-demo-post" target="_blank" rel="noopener noreferrer" hidden>Bekijk je post op Instagram</a>
+          </div>
+        </div>
         <div id="studio-voorstellen" class="studio-voorstellen"></div>
         <form id="feedback">
           <div class="studio-velden">
