@@ -6,8 +6,8 @@
     <meta name="description" content="De contentvoorstellen voor de HEMA-oefencase, op publicatiedatum.">
     <meta name="theme-color" content="#f7f5f4">
     <title>HEMA Contentkalender · Freek van Rijn</title>
-    <link rel="stylesheet" href="style.css?v=proef1">
-    <script type="module" src="kalender.js?v=proef1"></script>
+    <link rel="stylesheet" href="style.css?v=briefing2">
+    <script type="module" src="kalender.js?v=briefing2"></script>
   </head>
   <body>
     <header class="masthead">
@@ -64,27 +64,35 @@
       <button type="button" class="beheer" id="beheer">Beheer</button>
     </main>
 
-    <dialog id="studio" aria-labelledby="studio-titel">
+    <dialog id="studio" aria-labelledby="studio-titel" aria-describedby="studio-uitleg">
       <div class="studio-kop">
         <div>
-          <h2 id="studio-titel" tabindex="-1">Nieuwe contentbriefing</h2>
-          <p id="studio-uitleg">Gemini zet je voorstellen op de kalender zodra ze klaar zijn.</p>
+          <h2 id="studio-titel" tabindex="-1" autofocus>Nieuwe briefing</h2>
+          <p id="studio-uitleg">Je voorstellen komen op de kalender.</p>
         </div>
         <button type="button" class="sluit" id="studio-sluiten" aria-label="Venster sluiten">×</button>
       </div>
       <form id="briefing">
-        <div class="studio-velden">
-          <label>Doelgroep<input name="doelgroep" placeholder="Ouders met kinderen van 4–10 jaar" required maxlength="400" autofocus></label>
-          <label>Productcategorie<input name="categorie" placeholder="Knutselmaterialen" required maxlength="400"></label>
+        <div class="studio-velden" id="briefing-velden">
+          <label class="briefing-tekstveld">Doelgroep<input name="doelgroep" placeholder="Ouders met kinderen van 4–10 jaar" required maxlength="400"></label>
+          <label class="briefing-tekstveld">Productcategorie<input name="categorie" placeholder="Knutselmaterialen" required maxlength="400"></label>
           <label class="veld-breed">Doel<input name="doel" placeholder="Ouders inspireren om samen te knutselen" required maxlength="400"></label>
           <label>Startdatum<input name="startdatum" type="date" min="2026-01-01" max="2026-12-31" required></label>
           <label>Einddatum<input name="einddatum" type="date" min="2026-01-01" max="2026-12-31" required></label>
-          <label>Kanaal
+          <label class="briefing-keuze">Kanaal
             <select name="kanaal" required><option>Instagram</option><option>TikTok</option><option>Facebook</option><option>LinkedIn</option></select>
           </label>
-          <label>Aantal voorstellen<input name="aantal" type="number" min="1" max="5" value="2" required></label>
+          <label class="briefing-keuze">Aantal voorstellen
+            <select name="aantal" required>
+              <option>1</option>
+              <option selected>2</option>
+              <option>3</option>
+              <option>4</option>
+              <option>5</option>
+            </select>
+          </label>
           <label class="veld-breed">Extra aanwijzingen <span class="optioneel">Optioneel</span>
-            <textarea name="prompt" rows="3" maxlength="1200" placeholder="Houd het luchtig en voeg per voorstel een korte call-to-action toe."></textarea>
+            <textarea name="prompt" rows="2" maxlength="1200" placeholder="Houd het luchtig en voeg per voorstel een korte call-to-action toe."></textarea>
           </label>
         </div>
         <div class="studio-actie">

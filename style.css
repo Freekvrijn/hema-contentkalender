@@ -230,3 +230,61 @@ h1 span { color: var(--red); }
   .agenda-header { padding: .9rem; }
   #agenda { padding: .6rem; }
 }
+
+#studio[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+}
+#studio .studio-kop { position: static; align-items: center; padding-block: .9rem; }
+#studio .studio-kop h2 { line-height: 1.15; }
+#studio .studio-kop p { margin-top: .25rem; line-height: 1.35; }
+#studio-sluiten { width: 2.75rem; height: 2.75rem; }
+#briefing:not([hidden]) {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+}
+#briefing-velden, #studio-resultaat {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-padding-block: .75rem;
+}
+#briefing-velden { align-content: start; gap: .75rem 1rem; }
+#briefing-velden label { min-width: 0; }
+#briefing-velden :is(input, select, textarea) {
+  min-height: 2.875rem;
+  padding: .5rem .65rem;
+  line-height: 1.4;
+}
+#briefing-velden :is(input, textarea)::placeholder { color: #68636a; opacity: 1; }
+#briefing-velden :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 1px;
+}
+#briefing-velden input[type="date"]::-webkit-date-and-time-value { text-align: start; }
+.briefing-keuze { position: relative; }
+#briefing-velden select { appearance: none; padding-inline-end: 2rem; }
+.briefing-keuze::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: .9rem;
+  bottom: 1.25rem;
+  width: .45rem;
+  height: .45rem;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+#briefing .studio-actie { background: var(--white); gap: .5rem 1rem; padding-block: .75rem; }
+#briefingstatus:empty { display: none; }
+
+@media (max-width: 37rem) {
+  #studio { max-width: calc(100% - 1rem); max-height: calc(100dvh - 1rem); }
+  #briefing-velden { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem .75rem; padding-block: .85rem; }
+  .briefing-tekstveld { grid-column: 1 / -1; }
+  #briefing .studio-actie { display: grid; }
+  #briefingstatus { order: -1; }
+}

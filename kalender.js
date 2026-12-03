@@ -225,6 +225,8 @@ window.setInterval(() => {
 
 const studio = id('studio');
 const briefing = id('briefing');
+const briefingVelden = id('briefing-velden');
+const studioResultaat = id('studio-resultaat');
 const briefingstatus = id('briefingstatus');
 const feedback = id('feedback');
 const feedbackstatus = id('feedbackstatus');
@@ -269,11 +271,11 @@ const sleutelGereed = sleutelOpslag().then(opgeslagen => {
 id('nieuwe-briefing').addEventListener('click', () => {
   proefBriefing = undefined;
   briefing.hidden = false;
-  id('studio-resultaat').hidden = true;
-  id('studio-titel').textContent = 'Nieuwe contentbriefing';
+  studioResultaat.hidden = true;
+  id('studio-titel').textContent = 'Nieuwe briefing';
   id('studio-uitleg').textContent = kalendersleutel
-    ? 'Gemini zet je voorstellen op de gedeelde kalender zodra ze klaar zijn.'
-    : 'Gemini maakt voorstellen voor je eigen testkalender.';
+    ? 'Je voorstellen komen op de gedeelde kalender.'
+    : 'Je voorstellen blijven in dit tabblad.';
   briefingstatus.textContent = '';
   const datum = gekozenDag || vandaag();
   if (!briefing.elements.startdatum.value && datum.startsWith('2026-')) {
@@ -281,6 +283,7 @@ id('nieuwe-briefing').addEventListener('click', () => {
     briefing.elements.einddatum.value = datum;
   }
   studio.showModal();
+  briefingVelden.scrollTop = 0;
 });
 id('studio-sluiten').addEventListener('click', () => studio.close());
 id('feedback-overslaan').addEventListener('click', () => studio.close());
@@ -395,10 +398,10 @@ async function toonStudioResultaat({ nieuw, herzien, kanFeedback, gast }) {
     ? `Je feedback is verwerkt. Deze versie staat nu ${bestemming}.`
     : `De voorstellen staan ${bestemming}.${kanFeedback ? ' Je kunt Gemini één keer vragen ze aan te passen.' : ''}`;
   briefing.hidden = true;
-  id('studio-resultaat').hidden = false;
+  studioResultaat.hidden = false;
   feedback.hidden = !kanFeedback;
   id('studio-afronden').hidden = kanFeedback;
-  studio.scrollTop = 0;
+  studioResultaat.scrollTop = 0;
   if (!kanFeedback) aanvraagId = undefined;
 }
 
@@ -426,7 +429,7 @@ briefing.addEventListener('submit', async gebeurtenis => {
     briefingstatus.textContent = 'De verbinding duurde te lang of viel weg. Je kunt dezelfde aanvraag opnieuw versturen.';
   } finally {
     zetStudioBezig(briefing, false);
-    if (briefing.hidden) id('studio-titel').focus();
+    if (briefing.hidden) id('studio-titel').focus({ preventScroll: true });
   }
 });
 
@@ -453,7 +456,7 @@ feedback.addEventListener('submit', async gebeurtenis => {
     feedbackstatus.textContent = 'De verbinding viel weg. Je kunt je feedback opnieuw versturen.';
   } finally {
     zetStudioBezig(feedback, false);
-    if (feedback.hidden) id('studio-titel').focus();
+    if (feedback.hidden) id('studio-titel').focus({ preventScroll: true });
   }
 });
 studio.addEventListener('cancel', gebeurtenis => {
